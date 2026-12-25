@@ -449,7 +449,9 @@ export async function seedQuestsIfEmpty(): Promise<void> {
   const todayStr = dateOffsetIso(0);
   const todayPrompt = existingPrompts.find((p) => p.promptDate === todayStr);
   if (!todayPrompt) {
-    await upsertPrompt(todayStr, SENSORY_PROMPTS[0].text, SENSORY_PROMPTS[0].focus, 'demo_prm_10');
+    const hasDemo10 = existingPrompts.some((p) => p.id === 'demo_prm_10');
+    const chosen = SENSORY_PROMPTS[existingPrompts.length % SENSORY_PROMPTS.length];
+    await upsertPrompt(todayStr, chosen.text, chosen.focus, hasDemo10 ? undefined : 'demo_prm_10');
   } else if (LEGACY_DEMO_PROMPT_SNIPPETS.some((s) => todayPrompt.text.includes(s))) {
     await upsertPrompt(todayStr, SENSORY_PROMPTS[0].text, SENSORY_PROMPTS[0].focus, todayPrompt.id);
   }

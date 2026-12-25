@@ -419,9 +419,15 @@ export async function getPromptForDate(promptDate: string): Promise<Prompt | nul
 }
 
 export async function upsertPrompt(promptDate: string, text: string, sensoryFocus = 'tactile', explicitId?: string): Promise<Prompt> {
-  const id = explicitId || `prm_${crypto.randomUUID().slice(0, 8)}`;
+  let id = explicitId || `prm_${crypto.randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
   if (USE_POSTGRES) {
+    if (explicitId) {
+      const existingById = await getPg().query('SELECT prompt_date FROM prompts WHERE id = $1 LIMIT 1', [explicitId]);
+      if (existingById.rows[0] && String(existingById.rows[0].prompt_date).slice(0, 10) !== promptDate) {
+        id = `prm_${crypto.randomUUID().slice(0, 8)}`;
+      }
+    }
     const { rows } = await getPg().query(
       `INSERT INTO prompts (id, prompt_date, text, sensory_focus, created_at)
        VALUES ($1, $2::date, $3, $4, $5)
@@ -430,6 +436,14 @@ export async function upsertPrompt(promptDate: string, text: string, sensoryFocu
       [id, promptDate, text.trim(), sensoryFocus, now],
     );
     return mapPrompt(rows[0]);
+  }
+  if (explicitId) {
+    const existingById = getSqlite().prepare('SELECT prompt_date FROM prompts WHERE id = ? LIMIT 1').get(explicitId) as
+      | { prompt_date: string }
+      | undefined;
+    if (existingById && existingById.prompt_date !== promptDate) {
+      id = `prm_${crypto.randomUUID().slice(0, 8)}`;
+    }
   }
   getSqlite()
     .prepare(
